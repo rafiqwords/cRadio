@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>لاسلكي مباشر — Push to Talk</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#090e1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="لاسلكي مباشر" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #090e1a;
+      --bg-panel: #111827;
+      --bg-screen: #0d1b24;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, #172554 0%, #090e1a 52%, #050811 100%);
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    .font-mono-en {
+      font-family: 'Inter', ui-monospace, SFMono-Regular, monospace;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    .radio-shell {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .lcd-screen {
+      background: linear-gradient(180deg, #07191f 0%, #0b2229 100%);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      box-shadow:
+        inset 0 2px 14px rgba(0, 0, 0, 0.65),
+        0 0 22px rgba(16, 185, 129, 0.08);
+    }
+
+    .lcd-screen.transmitting {
+      border-color: rgba(239, 68, 68, 0.65);
+      box-shadow:
+        inset 0 2px 14px rgba(0, 0, 0, 0.65),
+        0 0 28px rgba(239, 68, 68, 0.25);
+    }
+
+    .lcd-screen.receiving {
+      border-color: rgba(16, 185, 129, 0.8);
+      box-shadow:
+        inset 0 2px 14px rgba(0, 0, 0, 0.65),
+        0 0 28px rgba(16, 185, 129, 0.3);
+    }
+
+    .speaker-grille {
+      background-image: radial-gradient(rgba(0, 0, 0, 0.72) 1.5px, transparent 1.6px);
+      background-size: 7px 7px;
+      border-radius: 9999px;
+    }
+
+    .ptt-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      background: radial-gradient(circle at 35% 30%, #334155 0%, #1e293b 55%, #0f172a 100%);
+      border: 4px solid #334155;
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.6),
+        inset 0 2px 4px rgba(255, 255, 255, 0.14);
+      transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .ptt-btn:hover {
+      border-color: #10b981;
+    }
+
+    .ptt-btn.active {
+      transform: scale(0.96);
+      background: radial-gradient(circle at 35% 30%, #f87171 0%, #dc2626 58%, #991b1b 100%);
+      border-color: #fca5a5;
+      box-shadow:
+        0 0 0 10px rgba(239, 68, 68, 0.18),
+        0 0 42px rgba(239, 68, 68, 0.55),
+        inset 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .ptt-btn.receiving-ring {
+      border-color: #34d399;
+      box-shadow:
+        0 0 0 8px rgba(16, 185, 129, 0.18),
+        0 0 30px rgba(16, 185, 129, 0.4);
+    }
+
+    @keyframes pulseBar {
+      0%, 100% { transform: scaleY(0.25); opacity: 0.55; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .wave-bar {
+      width: 5px;
+      height: 30px;
+      border-radius: 9999px;
+      background: #10b981;
+      transform-origin: center;
+      transform: scaleY(0.2);
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+
+    .wave-bar.tx {
+      background: #ef4444;
+    }
+
+    .wave-bar.rx-anim {
+      background: #34d399;
+      animation: pulseBar 0.7s ease-in-out infinite;
+    }
+
+    .toast-enter {
+      animation: toastIn 0.22s ease-out;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center p-3 sm:p-6">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-800/95 border border-slate-600/80 text-slate-100 text-sm font-semibold shadow-2xl toast-enter max-w-[90vw] text-center"></div>
+
+  <!-- Hidden remote audio elements pool -->
+  <div id="audioPool" class="hidden"></div>
+
+  <main class="w-full max-w-md mx-auto">
+    <div class="radio-shell rounded-[2rem] p-4 sm:p-6">
+
+      <!-- Top Header & Speaker Grille -->
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+            <i data-lucide="radio" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold leading-tight tracking-tight text-white">لاسلكي مباشر</h1>
+            <p class="text-[11px] text-slate-400">اتصال صوتي جماعي فوري</p>
+          </div>
+        </div>
+        <div class="hidden sm:block speaker-grille w-20 h-7 opacity-80 border border-slate-700/60"></div>
+        <div id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="statusText">غير متصل</span>
+        </div>
+      </div>
+
+      <!-- Setup View (Join Channel) -->
+      <section id="setupView" class="space-y-4">
+        <div class="lcd-screen rounded-2xl p-4 space-y-3">
+          <div>
+            <label for="displayNameInput" class="block text-xs font-bold text-emerald-300/90 mb-1.5">اسمك داخل القناة</label>
+            <input
+              id="displayNameInput"
+              type="text"
+              maxlength="24"
+              placeholder="مثال: أحمد"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:border-emerald-400 transition"
+            />
+          </div>
+
+          <div>
+            <label for="channelInput" class="block text-xs font-bold text-emerald-300/90 mb-1.5">رقم أو اسم القناة</label>
+            <input
+              id="channelInput"
+              type="text"
+              maxlength="24"
+              placeholder="مثال: 101"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:border-emerald-400 transition font-mono-en text-center"
+            />
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" data-preset="101" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800/90 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 text-slate-300 transition font-mono-en">101</button>
+              <button type="button" data-preset="102" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800/90 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 text-slate-300 transition font-mono-en">102</button>
+              <button type="button" data-preset="777" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800/90 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 text-slate-300 transition font-mono-en">777</button>
+              <button type="button" data-preset="TEAM" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800/90 hover:bg-emerald-500/20 hover:text-emerald-300 border border-slate-700 text-slate-300 transition font-mono-en">TEAM</button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          id="joinBtn"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition"
+        >
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>دخول القناة وتشغيل الميكروفون</span>
+        </button>
+
+        <button
+          id="installAppBtn"
+          type="button"
+          class="hidden w-full py-2.5 px-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-emerald-500/35 text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition"
+        >
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>تثبيت التطبيق على شاشة الهاتف</span>
+        </button>
+
+        <p class="text-[11px] leading-relaxed text-slate-400 text-center px-2">
+          شارك نفس <span class="text-slate-200 font-bold">رقم القناة</span> أو رابطها مع أي عدد من الأشخاص ليتحدث الجميع مباشرةً عبر المتصفح.
+        </p>
+      </section>
+
+      <!-- Active Radio View -->
+      <section id="radioView" class="hidden space-y-4">
+
+        <!-- LCD Status Display -->
+        <div id="lcdScreen" class="lcd-screen rounded-2xl p-4 space-y-3 transition-all">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold">قناة</span>
+              <span id="activeChannelLabel" class="font-mono-en text-base font-bold text-white truncate">101</span>
+              <span id="hostBadge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">مضيف</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button
+                id="copyLinkBtn"
+                type="button"
+                title="نسخ رابط القناة"
+                class="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-slate-200 transition"
+              >
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+              </button>
+              <button
+                id="leaveBtn"
+                type="button"
+                title="مغادرة القناة"
+                class="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/30 text-rose-300 transition"
+              >
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <div class="min-w-0">
+              <div id="radioStateTitle" class="text-sm sm:text-base font-extrabold text-emerald-300 truncate">القناة هادئة</div>
+              <div id="radioStateSub" class="text-[11px] text-slate-400 truncate">اضغط مع الاستمرار على الزر للتحدث</div>
+            </div>
+            <div class="text-left shrink-0">
+              <div id="timerDisplay" class="font-mono-en text-sm font-bold text-slate-200">00:00</div>
+              <div id="peerCountLabel" class="text-[10px] text-slate-400">1 متصل</div>
+            </div>
+          </div>
+
+          <!-- Audio Waveform Bars -->
+          <div id="waveContainer" class="h-10 rounded-xl bg-black/35 border border-slate-700/50 flex items-center justify-center gap-1.5 px-3">
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+          </div>
+        </div>
+
+        <!-- Giant Push-To-Talk Button -->
+        <div class="flex flex-col items-center justify-center py-2">
+          <button
+            id="pttBtn"
+            type="button"
+            aria-label="اضغط مع الاستمرار للتحدث"
+            class="ptt-btn w-44 h-44 sm:w-48 sm:h-48 rounded-full flex flex-col items-center justify-center gap-2 text-slate-100 cursor-pointer"
+          >
+            <i id="pttIcon" data-lucide="mic" class="w-12 h-12 text-emerald-400 transition-colors"></i>
+            <span id="pttLabel" class="text-sm font-extrabold tracking-wide">اضغط للتحدث</span>
+            <span id="pttHint" class="text-[10px] text-slate-400 font-medium">أو اضغط مسافة (Space)</span>
+          </button>
+        </div>
+
+        <!-- Control Row -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="lockTalkBtn"
+            type="button"
+            class="py-2.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex flex-col items-center gap-1 transition"
+          >
+            <i data-lucide="lock-open" class="w-4 h-4"></i>
+            <span>تثبيت المايك</span>
+          </button>
+
+          <button
+            id="muteSpeakerBtn"
+            type="button"
+            class="py-2.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex flex-col items-center gap-1 transition"
+          >
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+            <span>كتم السماعة</span>
+          </button>
+
+          <button
+            id="beepToggleBtn"
+            type="button"
+            class="py-2.5 px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex flex-col items-center gap-1 transition"
+          >
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            <span>نغمة اللاسلكي</span>
+          </button>
+        </div>
+
+        <!-- Connected Users -->
+        <div class="rounded-2xl bg-slate-900/70 border border-slate-700/70 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-extrabold text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="users" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>المتصلون الآن</span>
+            </h2>
+            <button id="testBeepBtn" type="button" class="text-[11px] font-bold text-amber-300 hover:text-amber-200 transition">
+              اختبار النغمة
+            </button>
+          </div>
+          <div id="membersList" class="space-y-1.5 max-h-36 overflow-y-auto pl-1"></div>
+        </div>
+
+        <!-- Activity Log -->
+        <details class="rounded-2xl bg-slate-900/50 border border-slate-800 p-3 text-xs">
+          <summary class="cursor-pointer font-bold text-slate-400 select-none flex items-center justify-between">
+            <span>سجل القناة</span>
+            <span id="logCount" class="font-mono-en text-[10px] text-slate-500">0</span>
+          </summary>
+          <div id="logList" class="mt-2 space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-400"></div>
+        </details>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        name: '',
+        channel: '',
+        channelKey: '',
+        isHost: false,
+        connected: false,
+        isTransmitting: false,
+        isLockedTalk: false,
+        speakerMuted: false,
+        beepEnabled: true,
+        myPeerId: null,
+        peer: null,
+        localStream: null,
+        hostConn: null,
+        clientConns: new Map(), // peerId -> DataConnection (host side)
+        directConns: new Map(), // peerId -> DataConnection (mesh side)
+        mediaCalls: new Map(),  // peerId -> MediaConnection
+        members: new Map(),     // peerId -> { name, speaking, muted, isHost }
+        txSeconds: 0,
+        txTimer: null,
+        audioCtx: null,
+        analyser: null,
+        rafId: null,
+        logs: [],
+      };
+
+      // DOM elements
+      const el = {
+        setupView: document.getElementById('setupView'),
+        radioView: document.getElementById('radioView'),
+        displayNameInput: document.getElementById('displayNameInput'),
+        channelInput: document.getElementById('channelInput'),
+        joinBtn: document.getElementById('joinBtn'),
+        leaveBtn: document.getElementById('leaveBtn'),
+        copyLinkBtn: document.getElementById('copyLinkBtn'),
+        statusBadge: document.getElementById('statusBadge'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        lcdScreen: document.getElementById('lcdScreen'),
+        activeChannelLabel: document.getElementById('activeChannelLabel'),
+        hostBadge: document.getElementById('hostBadge'),
+        radioStateTitle: document.getElementById('radioStateTitle'),
+        radioStateSub: document.getElementById('radioStateSub'),
+        timerDisplay: document.getElementById('timerDisplay'),
+        peerCountLabel: document.getElementById('peerCountLabel'),
+        waveBars: Array.from(document.querySelectorAll('#waveContainer .wave-bar')),
+        pttBtn: document.getElementById('pttBtn'),
+        pttIcon: document.getElementById('pttIcon'),
+        pttLabel: document.getElementById('pttLabel'),
+        pttHint: document.getElementById('pttHint'),
+        lockTalkBtn: document.getElementById('lockTalkBtn'),
+        muteSpeakerBtn: document.getElementById('muteSpeakerBtn'),
+        beepToggleBtn: document.getElementById('beepToggleBtn'),
+        testBeepBtn: document.getElementById('testBeepBtn'),
+        membersList: document.getElementById('membersList'),
+        logList: document.getElementById('logList'),
+        logCount: document.getElementById('logCount'),
+        audioPool: document.getElementById('audioPool'),
+        toast: document.getElementById('toast'),
+      };
+
+      let toastTimer = null;
+
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2800);
+      }
+
+      function addLog(text) {
+        const now = new Date();
+        const t = now.toTimeString().slice(0, 8);
+        state.logs.unshift({ t, text });
+        if (state.logs.length > 40) state.logs.pop();
+        el.logCount.textContent = String(state.logs.length);
+        el.logList.innerHTML = state.logs
+          .map(
+            (item) =>
+              `<div class="flex items-start justify-between gap-2 border-b border-slate-800/60 pb-1"><span>${escapeHtml(item.text)}</span><span class="font-mono-en text-[10px] text-slate-500 shrink-0">${item.t}</span></div>`
+          )
+          .join('');
+      }
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function makeChannelSlug(raw) {
+        const clean = String(raw || '').trim().toUpperCase();
+        // Deterministic simple hash so Arabic & symbols work cleanly as PeerJS IDs
+        let hash = 2166136261;
+        for (let i = 0; i < clean.length; i++) {
+          hash ^= clean.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const hex = (hash >>> 0).toString(36);
+        const safeAscii = clean.replace(/[^A-Z0-9]/g, '').slice(0, 10);
+        return `wt-rafiq-${safeAscii || 'ch'}-${hex}`;
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem('wt_name', state.name);
+          localStorage.setItem('wt_channel', state.channel);
+        } catch (e) {}
+      }
+
+      function loadPrefs() {
+        try {
+          const savedName = localStorage.getItem('wt_name') || '';
+          const savedChannel = localStorage.getItem('wt_channel') || '101';
+          el.displayNameInput.value = savedName;
+          el.channelInput.value = savedChannel;
+        } catch (e) {
+          el.channelInput.value = '101';
+        }
+        // Check URL hash/query for shared room link
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const roomParam = params.get('room');
+          if (roomParam) {
+            el.channelInput.value = roomParam.slice(0, 24);
+          } else if (window.location.hash.startsWith('#room=')) {
+            el.channelInput.value = decodeURIComponent(window.location.hash.slice(6)).slice(0, 24);
+          }
+        } catch (e) {}
+      }
+
+      // Synthesized walkie-talkie beep sounds (Web Audio API)
+      function ensureAudioCtx() {
+        if (!state.audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            state.audioCtx = new AudioContextClass();
+          }
+        }
+        if (state.audioCtx && state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume().catch(() => {});
+        }
+        return state.audioCtx;
+      }
+
+      function playBeep(type) {
+        if (!state.beepEnabled && type !== 'test') return;
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'tx-start') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1040, now);
+          osc.frequency.setValueAtTime(1380, now + 0.055);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.7, now + 0.008);
+          gain.gain.setValueAtTime(0.7, now + 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (type === 'tx-end' || type === 'roger') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1280, now);
+          osc.frequency.setValueAtTime(880, now + 0.07);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.65, now + 0.008);
+          gain.gain.setValueAtTime(0.65, now + 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else if (type === 'test') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1046, now);
+          osc.frequency.setValueAtTime(1420, now + 0.08);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.8, now + 0.008);
+          gain.gain.setValueAtTime(0.8, now + 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } else if (type === 'join') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(740, now);
+          osc.frequency.setValueAtTime(1040, now + 0.07);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.55, now + 0.008);
+          gain.gain.setValueAtTime(0.55, now + 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+      }
+
+      function setStatus(mode, text) {
+        el.statusText.textContent = text;
+        el.statusDot.className = 'w-2 h-2 rounded-full ';
+        el.statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ';
+        if (mode === 'online') {
+          el.statusDot.className += 'bg-emerald-400 animate-pulse';
+          el.statusBadge.className += 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+        } else if (mode === 'connecting') {
+          el.statusDot.className += 'bg-amber-400 animate-pulse';
+          el.statusBadge.className += 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+        } else if (mode === 'error') {
+          el.statusDot.className += 'bg-rose-400';
+          el.statusBadge.className += 'bg-rose-500/15 text-rose-300 border-rose-500/35';
+        } else {
+          el.statusDot.className += 'bg-slate-500';
+          el.statusBadge.className += 'bg-slate-800 text-slate-300 border-slate-700';
+        }
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+      }
+
+      function setupMicAnalyser(stream) {
+        try {
+          const ctx = ensureAudioCtx();
+          if (!ctx) return;
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          src.connect(analyser);
+          state.analyser = analyser;
+        } catch (e) {}
+      }
+
+      function startWaveLoop() {
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        const data = state.analyser ? new Uint8Array(state.analyser.frequencyBinCount) : null;
+
+        function tick() {
+          if (state.isTransmitting) {
+            if (state.analyser && data) {
+              state.analyser.getByteFrequencyData(data);
+            }
+            el.waveBars.forEach((bar, idx) => {
+              bar.classList.add('tx');
+              bar.classList.remove('rx-anim');
+              let level = 0.25 + Math.random() * 0.55;
+              if (data && data.length) {
+                const bin = data[(idx * 2) % data.length] || 0;
+                level = Math.max(0.18, Math.min(1, bin / 180));
+              }
+              bar.style.transform = `scaleY(${level.toFixed(2)})`;
+            });
+          } else {
+            const anySpeaker = getActiveSpeaker();
+            el.waveBars.forEach((bar, idx) => {
+              bar.classList.remove('tx');
+              if (anySpeaker) {
+                bar.classList.add('rx-anim');
+                bar.style.animationDelay = `${(idx * 0.06).toFixed(2)}s`;
+              } else {
+                bar.classList.remove('rx-anim');
+                bar.style.transform = 'scaleY(0.18)';
+              }
+            });
+          }
+          state.rafId = requestAnimationFrame(tick);
+        }
+        tick();
+      }
+
+      function getActiveSpeaker() {
+        for (const [id, m] of state.members.entries()) {
+          if (id !== state.myPeerId && m.speaking && !m.muted) {
+            return m;
+          }
+        }
+        return null;
+      }
+
+      function updateRadioUI() {
+        const speaker = getActiveSpeaker();
+        el.peerCountLabel.textContent = `${state.members.size} متصل`;
+        el.hostBadge.classList.toggle('hidden', !state.isHost);
+
+        el.lcdScreen.classList.remove('transmitting', 'receiving');
+        el.pttBtn.classList.remove('active', 'receiving-ring');
+
+        if (state.isTransmitting) {
+          el.lcdScreen.classList.add('transmitting');
+          el.pttBtn.classList.add('active');
+          el.radioStateTitle.textContent = 'جاري الإرسال الآن...';
+          el.radioStateTitle.className = 'text-sm sm:text-base font-extrabold text-rose-400 truncate';
+          el.radioStateSub.textContent = state.isLockedTalk
+            ? 'المايك مثبت — اضغط لإيقاف البث'
+            : 'اترك الزر لإنهاء التحدث';
+          el.pttLabel.textContent = 'جاري البث';
+          el.pttIcon.classList.remove('text-emerald-400');
+          el.pttIcon.classList.add('text-white');
+        } else if (speaker) {
+          el.lcdScreen.classList.add('receiving');
+          el.pttBtn.classList.add('receiving-ring');
+          el.radioStateTitle.textContent = `يتحدث الآن: ${speaker.name}`;
+          el.radioStateTitle.className = 'text-sm sm:text-base font-extrabold text-emerald-300 truncate';
+          el.radioStateSub.textContent = state.speakerMuted ? 'السماعة مكتومة لديك' : 'استماع مباشر...';
+          el.pttLabel.textContent = 'اضغط للتحدث';
+          el.pttIcon.classList.remove('text-white');
+          el.pttIcon.classList.add('text-emerald-400');
+        } else {
+          el.radioStateTitle.textContent = 'القناة هادئة';
+          el.radioStateTitle.className = 'text-sm sm:text-base font-extrabold text-emerald-300 truncate';
+          el.radioStateSub.textContent = state.connected
+            ? 'اضغط مع الاستمرار على الزر للتحدث'
+            : 'بانتظار الاتصال بالخادم...';
+          el.pttLabel.textContent = 'اضغط للتحدث';
+          el.pttIcon.classList.remove('text-white');
+          el.pttIcon.classList.add('text-emerald-400');
+        }
+
+        // Lock talk button visual
+        if (state.isLockedTalk) {
+          el.lockTalkBtn.className = 'py-2.5 px-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-300 text-xs font-bold flex flex-col items-center gap-1 transition';
+          el.lockTalkBtn.querySelector('span').textContent = 'فك التثبيت';
+        } else {
+          el.lockTalkBtn.className = 'py-2.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex flex-col items-center gap-1 transition';
+          el.lockTalkBtn.querySelector('span').textContent = 'تثبيت المايك';
+        }
+
+        // Mute speaker button visual
+        if (state.speakerMuted) {
+          el.muteSpeakerBtn.className = 'py-2.5 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-bold flex flex-col items-center gap-1 transition';
+          el.muteSpeakerBtn.querySelector('span').textContent = 'تشغيل الصوت';
+        } else {
+          el.muteSpeakerBtn.className = 'py-2.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex flex-col items-center gap-1 transition';
+          el.muteSpeakerBtn.querySelector('span').textContent = 'كتم السماعة';
+        }
+
+        // Beep toggle visual
+        if (state.beepEnabled) {
+          el.beepToggleBtn.className = 'py-2.5 px-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex flex-col items-center gap-1 transition';
+        } else {
+          el.beepToggleBtn.className = 'py-2.5 px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-400 text-xs font-bold flex flex-col items-center gap-1 transition';
+        }
+
+        renderMembers();
+      }
+
+      function renderMembers() {
+        const items = [];
+        for (const [id, m] of state.members.entries()) {
+          const isMe = id === state.myPeerId;
+          const activeClass = m.speaking
+            ? 'border-emerald-400/60 bg-emerald-500/15'
+            : 'border-slate-700/60 bg-slate-800/60';
+          const dotColor = m.speaking
+            ? isMe
+              ? 'bg-rose-400 animate-ping'
+              : 'bg-emerald-400 animate-ping'
+            : 'bg-emerald-500/70';
+
+          items.push(`
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${activeClass} transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="relative flex h-2.5 w-2.5 shrink-0">
+                  <span class="absolute inline-flex h-full w-full rounded-full ${dotColor}"></span>
+                  <span class="relative inline-flex rounded-full h-2.5 w-2.5 ${m.speaking ? (isMe ? 'bg-rose-500' : 'bg-emerald-400') : 'bg-emerald-500/80'}"></span>
+                </span>
+                <span class="text-xs font-bold text-slate-100 truncate">${escapeHtml(m.name)}${isMe ? ' (أنت)' : ''}</span>
+                ${m.isHost ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">مضيف</span>' : ''}
+              </div>
+              ${
+                isMe
+                  ? `<span class="text-[10px] font-bold ${m.speaking ? 'text-rose-300' : 'text-slate-400'}">${m.speaking ? 'يبث' : 'جاهز'}</span>`
+                  : `<button type="button" data-mute-peer="${escapeHtml(id)}" class="text-[10px] font-bold px-2 py-0.5 rounded-lg border ${m.muted ? 'border-amber-400/50 bg-amber-500/15 text-amber-300' : 'border-slate-600 bg-slate-700/70 text-slate-200'}">${m.muted ? 'مكتوم' : 'كتم'}</button>`
+              }
+            </div>
+          `);
+        }
+        el.membersList.innerHTML = items.join('') || '<div class="text-center text-xs text-slate-500 py-2">لا يوجد متصلون آخرون بعد</div>';
+      }
+
+      function applyAudioMuteStates() {
+        const audios = el.audioPool.querySelectorAll('audio');
+        audios.forEach((audio) => {
+          const peerId = audio.dataset.peerId;
+          const member = state.members.get(peerId);
+          audio.muted = state.speakerMuted || Boolean(member && member.muted);
+        });
+      }
+
+      function attachRemoteAudio(peerId, stream) {
+        let audio = el.audioPool.querySelector(`audio[data-peer-id="${CSS.escape(peerId)}"]`);
+        if (!audio) {
+          audio = document.createElement('audio');
+          audio.autoplay = true;
+          audio.playsInline = true;
+          audio.dataset.peerId = peerId;
+          el.audioPool.appendChild(audio);
+        }
+        audio.srcObject = stream;
+        const member = state.members.get(peerId);
+        audio.muted = state.speakerMuted || Boolean(member && member.muted);
+        audio.play().catch(() => {});
+      }
+
+      function removePeer(peerId) {
+        const m = state.members.get(peerId);
+        if (m) {
+          addLog(`غادر ${m.name}`);
+        }
+        state.members.delete(peerId);
+        state.clientConns.delete(peerId);
+        state.directConns.delete(peerId);
+        const call = state.mediaCalls.get(peerId);
+        if (call) {
+          try { call.close(); } catch (e) {}
+          state.mediaCalls.delete(peerId);
+        }
+        const audio = el.audioPool.querySelector(`audio[data-peer-id="${CSS.escape(peerId)}"]`);
+        if (audio) audio.remove();
+        updateRadioUI();
+        if (state.isHost) {
+          broadcastPeerList();
+        }
+      }
+
+      function setLocalTrackEnabled(enabled) {
+        if (!state.localStream) return;
+        state.localStream.getAudioTracks().forEach((track) => {
+          track.enabled = enabled;
+        });
+      }
+
+      function broadcastSignal(payload) {
+        if (state.isHost) {
+          for (const conn of state.clientConns.values()) {
+            if (conn.open) conn.send(payload);
+          }
+        } else if (state.hostConn && state.hostConn.open) {
+          state.hostConn.send(payload);
+        }
+      }
+
+      function broadcastPeerList() {
+        const list = [];
+        for (const [id, m] of state.members.entries()) {
+          list.push({ id, name: m.name, speaking: Boolean(m.speaking), isHost: Boolean(m.isHost) });
+        }
+        broadcastSignal({ type: 'peer_list', list });
+      }
+
+      function startTransmitting() {
+        if (!state.connected || state.isTransmitting) return;
+        ensureAudioCtx();
+        state.isTransmitting = true;
+        setLocalTrackEnabled(true);
+        playBeep('tx-start');
+
+        const me = state.members.get(state.myPeerId);
+        if (me) me.speaking = true;
+
+        broadcastSignal({ type: 'speaking', peerId: state.myPeerId, name: state.name, speaking: true });
+
+        state.txSeconds = 0;
+        el.timerDisplay.textContent = '00:00';
+        if (state.txTimer) clearInterval(state.txTimer);
+        state.txTimer = setInterval(() => {
+          state.txSeconds += 1;
+          el.timerDisplay.textContent = formatTime(state.txSeconds);
+        }, 1000);
+
+        updateRadioUI();
+      }
+
+      function stopTransmitting() {
+        if (!state.isTransmitting) return;
+        state.isTransmitting = false;
+        setLocalTrackEnabled(false);
+        playBeep('tx-end');
+
+        const me = state.members.get(state.myPeerId);
+        if (me) me.speaking = false;
+
+        broadcastSignal({ type: 'speaking', peerId: state.myPeerId, name: state.name, speaking: false });
+
+        if (state.txTimer) {
+          clearInterval(state.txTimer);
+          state.txTimer = null;
+        }
+        updateRadioUI();
+      }
+
+      function callRemotePeer(remoteId) {
+        if (!state.peer || !state.localStream || remoteId === state.myPeerId) return;
+        if (state.mediaCalls.has(remoteId)) return;
+        try {
+          const call = state.peer.call(remoteId, state.localStream);
+          if (!call) return;
+          state.mediaCalls.set(remoteId, call);
+          call.on('stream', (remoteStream) => {
+            attachRemoteAudio(remoteId, remoteStream);
+          });
+          call.on('close', () => {
+            state.mediaCalls.delete(remoteId);
+          });
+          call.on('error', () => {
+            state.mediaCalls.delete(remoteId);
+          });
+        } catch (e) {}
+      }
+
+      function handleIncomingData(conn, data) {
+        if (!data || typeof data !== 'object') return;
+
+        if (state.isHost) {
+          if (data.type === 'hello') {
+            const peerId = conn.peer;
+            const peerName = String(data.name || 'مستخدم').slice(0, 24);
+            state.clientConns.set(peerId, conn);
+            state.members.set(peerId, { name: peerName, speaking: false, muted: false, isHost: false });
+            playBeep('join');
+            addLog(`انضم ${peerName} إلى القناة`);
+            updateRadioUI();
+            broadcastPeerList();
+            callRemotePeer(peerId);
+          } else if (data.type === 'speaking') {
+            const m = state.members.get(data.peerId);
+            if (m) {
+              m.speaking = Boolean(data.speaking);
+              if (!data.speaking) playBeep('roger');
+              if (data.speaking) addLog(`بدأ ${m.name} بالتحدث`);
+            }
+            updateRadioUI();
+            // Relay speaking state to everyone else
+            for (const [id, c] of state.clientConns.entries()) {
+              if (id !== conn.peer && c.open) c.send(data);
+            }
+          }
+        } else {
+          // Client mode
+          if (data.type === 'peer_list' && Array.isArray(data.list)) {
+            const validIds = new Set();
+            data.list.forEach((p) => {
+              validIds.add(p.id);
+              const existing = state.members.get(p.id);
+              if (!existing) {
+                state.members.set(p.id, {
+                  name: p.name || 'مستخدم',
+                  speaking: Boolean(p.speaking),
+                  muted: false,
+                  isHost: Boolean(p.isHost),
+                });
+                if (p.id !== state.myPeerId) {
+                  // Deterministic call initiation to avoid duplicate glare
+                  if (state.myPeerId > p.id) callRemotePeer(p.id);
+                }
+              } else {
+                existing.name = p.name || existing.name;
+                existing.speaking = Boolean(p.speaking);
+                existing.isHost = Boolean(p.isHost);
+              }
+            });
+            for (const id of Array.from(state.members.keys())) {
+              if (!validIds.has(id) && id !== state.myPeerId) {
+                removePeer(id);
+              }
+            }
+            updateRadioUI();
+          } else if (data.type === 'speaking') {
+            const m = state.members.get(data.peerId);
+            if (m) {
+              m.speaking = Boolean(data.speaking);
+              if (!data.speaking) playBeep('roger');
+              if (data.speaking) addLog(`بدأ ${m.name} بالتحدث`);
+              updateRadioUI();
+            }
+          }
+        }
+      }
+
+      function initPeerAsHost() {
+        state.isHost = true;
+        setStatus('connecting', 'جاري إنشاء القناة...');
+        const peer = new Peer(state.channelKey, {
+          debug: 0,
+        });
+        state.peer = peer;
+
+        peer.on('open', (id) => {
+          state.myPeerId = id;
+          state.connected = true;
+          state.members.set(id, { name: state.name, speaking: false, muted: false, isHost: true });
+          setStatus('online', 'متصل (مضيف)');
+          addLog(`تم فتح القناة ${state.channel} بنجاح`);
+          playBeep('join');
+          updateRadioUI();
+          startWaveLoop();
+        });
+
+        peer.on('connection', (conn) => {
+          conn.on('data', (data) => handleIncomingData(conn, data));
+          conn.on('close', () => removePeer(conn.peer));
+          conn.on('error', () => removePeer(conn.peer));
+        });
+
+        peer.on('call', (call) => {
+          try {
+            call.answer(state.localStream);
+            state.mediaCalls.set(call.peer, call);
+            call.on('stream', (remoteStream) => {
+              attachRemoteAudio(call.peer, remoteStream);
+            });
+            call.on('close', () => state.mediaCalls.delete(call.peer));
+          } catch (e) {}
+        });
+
+        peer.on('error', (err) => {
+          if (err && err.type === 'unavailable-id') {
+            // Someone else already hosts this channel -> join as client
+            try { peer.destroy(); } catch (e) {}
+            initPeerAsClient();
+          } else {
+            setStatus('error', 'تعذر الاتصال');
+            showToast('تعذر الاتصال بخادم اللاسلكي. تأكد من الإنترنت.');
+            addLog('خطأ اتصال: ' + (err?.type || 'غير معروف'));
+          }
+        });
+      }
+
+      function initPeerAsClient() {
+        state.isHost = false;
+        setStatus('connecting', 'جاري الانضمام...');
+        const peer = new Peer({ debug: 0 });
+        state.peer = peer;
+
+        peer.on('open', (id) => {
+          state.myPeerId = id;
+          state.members.set(id, { name: state.name, speaking: false, muted: false, isHost: false });
+
+          const conn = peer.connect(state.channelKey, { reliable: true });
+          state.hostConn = conn;
+
+          conn.on('open', () => {
+            state.connected = true;
+            setStatus('online', 'متصل');
+            conn.send({ type: 'hello', name: state.name });
+            addLog(`تم الانضمام إلى القناة ${state.channel}`);
+            playBeep('join');
+            updateRadioUI();
+            startWaveLoop();
+          });
+
+          conn.on('data', (data) => handleIncomingData(conn, data));
+
+          conn.on('close', () => {
+            showToast('انقطع الاتصال بمضيف القناة، يمكنك إعادة الدخول.');
+            setStatus('error', 'انقطع الاتصال');
+            state.connected = false;
+            updateRadioUI();
+          });
+
+          conn.on('error', () => {
+            showToast('حدث خطأ في الاتصال بالقناة.');
+            setStatus('error', 'خطأ اتصال');
+          });
+        });
+
+        peer.on('call', (call) => {
+          try {
+            call.answer(state.localStream);
+            state.mediaCalls.set(call.peer, call);
+            call.on('stream', (remoteStream) => {
+              attachRemoteAudio(call.peer, remoteStream);
+            });
+            call.on('close', () => state.mediaCalls.delete(call.peer));
+          } catch (e) {}
+        });
+
+        peer.on('error', (err) => {
+          setStatus('error', 'خطأ اتصال');
+          addLog('خطأ عميل: ' + (err?.type || 'غير معروف'));
+        });
+      }
+
+      async function joinChannel() {
+        const name = el.displayNameInput.value.trim();
+        const channel = el.channelInput.value.trim();
+
+        if (!name) {
+          showToast('اكتب اسمك أولاً قبل دخول القناة');
+          el.displayNameInput.focus();
+          return;
+        }
+        if (!channel) {
+          showToast('اكتب رقم أو اسم القناة');
+          el.channelInput.focus();
+          return;
+        }
+
+        if (typeof Peer === 'undefined') {
+          showToast('مكتبة الاتصال لم تُحمّل. تأكد من الاتصال بالإنترنت.');
+          return;
+        }
+
+        state.name = name;
+        state.channel = channel;
+        state.channelKey = makeChannelSlug(channel);
+        savePrefs();
+
+        ensureAudioCtx();
+
+        // Request microphone access (graceful fallback if unavailable so UI still opens)
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('متصفحك لا يدعم الميكروفون أو يحتاج اتصالاً آمناً (HTTPS)');
+        } else {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+            });
+            state.localStream = stream;
+            setLocalTrackEnabled(false);
+            setupMicAnalyser(stream);
+          } catch (err) {
+            showToast('تعذّر تشغيل الميكروفون — تأكد من منح الإذن. يمكنك الاستماع فقط الآن.');
+            addLog('تحذير: لم يُمنح إذن الميكروفون');
+          }
+        }
+
+        el.activeChannelLabel.textContent = channel;
+        el.setupView.classList.add('hidden');
+        el.radioView.classList.remove('hidden');
+        el.timerDisplay.textContent = '00:00';
+        state.logs = [];
+        addLog(`محاولة دخول القناة ${channel}...`);
+        initPeerAsHost();
+      }
+
+      function leaveChannel() {
+        stopTransmitting();
+        state.isLockedTalk = false;
+        state.connected = false;
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.txTimer) {
+          clearInterval(state.txTimer);
+          state.txTimer = null;
+        }
+        if (state.peer) {
+          try { state.peer.destroy(); } catch (e) {}
+          state.peer = null;
+        }
+        if (state.localStream) {
+          state.localStream.getTracks().forEach((t) => t.stop());
+          state.localStream = null;
+        }
+        state.hostConn = null;
+        state.clientConns.clear();
+        state.directConns.clear();
+        state.mediaCalls.clear();
+        state.members.clear();
+        el.audioPool.innerHTML = '';
+
+        setStatus('offline', 'غير متصل');
+        el.radioView.classList.add('hidden');
+        el.setupView.classList.remove('hidden');
+      }
+
+      function copyChannelLink() {
+        const base = window.location.href.split('#')[0].split('?')[0];
+        const link = `${base}?room=${encodeURIComponent(state.channel)}`;
+        const fallbackCopy = () => {
+          const ta = document.createElement('textarea');
+          ta.value = link;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast(`تم نسخ رابط القناة (${state.channel})`);
+          } catch (e) {
+            showToast(`رقم القناة للمشاركة: ${state.channel}`);
+          }
+          ta.remove();
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(
+            () => showToast(`تم نسخ رابط القناة (${state.channel})`),
+            fallbackCopy
+          );
+        } else {
+          fallbackCopy();
+        }
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          el.channelInput.value = btn.dataset.preset;
+        });
+      });
+
+      el.joinBtn.addEventListener('click', joinChannel);
+      el.leaveBtn.addEventListener('click', leaveChannel);
+      el.copyLinkBtn.addEventListener('click', copyChannelLink);
+
+      // Push-to-Talk button (pointer handles both touch and mouse smoothly)
+      el.pttBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (state.isLockedTalk) {
+          if (state.isTransmitting) {
+            stopTransmitting();
+            state.isLockedTalk = false;
+            updateRadioUI();
+          } else {
+            startTransmitting();
+          }
+          return;
+        }
+        el.pttBtn.setPointerCapture && el.pttBtn.setPointerCapture(e.pointerId);
+        startTransmitting();
+      });
+
+      ['pointerup', 'pointercancel'].forEach((evt) => {
+        el.pttBtn.addEventListener(evt, (e) => {
+          e.preventDefault();
+          if (!state.isLockedTalk) {
+            stopTransmitting();
+          }
+        });
+      });
+
+      // Spacebar Push-to-Talk
+      window.addEventListener('keydown', (e) => {
+        if (e.code !== 'Space' || e.repeat) return;
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (el.radioView.classList.contains('hidden')) return;
+        e.preventDefault();
+        if (state.isLockedTalk) {
+          if (state.isTransmitting) {
+            stopTransmitting();
+            state.isLockedTalk = false;
+            updateRadioUI();
+          } else {
+            startTransmitting();
+          }
+        } else {
+          startTransmitting();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code !== 'Space') return;
+        if (state.isLockedTalk) return;
+        if (state.isTransmitting) {
+          e.preventDefault();
+          stopTransmitting();
+        }
+      });
+
+      el.lockTalkBtn.addEventListener('click', () => {
+        state.isLockedTalk = !state.isLockedTalk;
+        if (state.isLockedTalk) {
+          startTransmitting();
+        } else {
+          stopTransmitting();
+        }
+        updateRadioUI();
+      });
+
+      el.muteSpeakerBtn.addEventListener('click', () => {
+        state.speakerMuted = !state.speakerMuted;
+        applyAudioMuteStates();
+        updateRadioUI();
+        showToast(state.speakerMuted ? 'تم كتم صوت السماعة' : 'تم تشغيل صوت السماعة');
+      });
+
+      el.beepToggleBtn.addEventListener('click', () => {
+        state.beepEnabled = !state.beepEnabled;
+        updateRadioUI();
+        showToast(state.beepEnabled ? 'تم تفعيل نغمات اللاسلكي' : 'تم إيقاف نغمات اللاسلكي');
+      });
+
+      el.testBeepBtn.addEventListener('click', () => {
+        ensureAudioCtx();
+        playBeep('test');
+        showToast('تم تشغيل نغمة اختبار اللاسلكي');
+      });
+
+      // Delegated per-member mute button
+      el.membersList.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-mute-peer]');
+        if (!btn) return;
+        const peerId = btn.dataset.mutePeer;
+        const m = state.members.get(peerId);
+        if (!m) return;
+        m.muted = !m.muted;
+        applyAudioMuteStates();
+        updateRadioUI();
+      });
+
+      // PWA Install Prompt & Service Worker
+      let deferredInstallPrompt = null;
+      const installAppBtn = document.getElementById('installAppBtn');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (installAppBtn) installAppBtn.classList.remove('hidden');
+      });
+      if (installAppBtn) {
+        installAppBtn.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          const res = await deferredInstallPrompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
+          if (res && res.outcome === 'accepted') {
+            showToast('جاري تثبيت التطبيق...');
+          }
+          deferredInstallPrompt = null;
+          installAppBtn.classList.add('hidden');
+        });
+      }
+      window.addEventListener('appinstalled', () => {
+        if (installAppBtn) installAppBtn.classList.add('hidden');
+        showToast('تم تثبيت التطبيق بنجاح!');
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // Init
+      loadPrefs();
+      if (window.lucide && window.lucide.createIcons) {
+        window.lucide.createIcons();
+      }
+    })();
+  </script>
+</body>
+</html>
